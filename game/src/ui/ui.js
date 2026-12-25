@@ -34,10 +34,11 @@ export class UI {
   go() { $('card').hidden = true; $('hud').classList.remove('out'); }
   call(t) { const e = $('call'); e.textContent = t; e.style.fontSize = t.length > 14 ? `min(${(120 / t.length).toFixed(1)}vw,70px)` : ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   full() { this.call(this.g.touch ? 'TAP BOOST' : 'SHIFT TO BOOST'); } over() { this.call('BAST OFF'); }
-  checkpoint(c) { this.call('CHECKPOINT'); this.on.cp?.(c); }
+  checkpoint(c) { this.g.audio.fx('bell'); this.call('CHECKPOINT'); this.on.cp?.(c); }
   hurt() { $('rope').animate?.([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 220 }); }
   locks() { } shot() { this.g.wantShot = true; }
   pts(w, v, n) { const p = this.g.run?.ndc(w); if (!p || $('hud').hidden || $('pops').childElementCount > 3) return; const s = el('span', '', '+' + fmt(v) + (n > 1 ? ' ×' + n : '')); s.style.left = clamp((p.x * .5 + .5) * 100, 5, 85) + '%'; s.style.top = clamp((-p.y * .5 + .5) * 100 + ((this.pi = (this.pi || 0) + 1) % 4 - 1.5) * 5, 12, 80) + '%'; $('pops').append(s); setTimeout(() => s.remove(), 800); }
+  song(n) { const e = $('song'); e.textContent = 'Now playing: ' + n + ' by Paul Benhaim'; e.classList.add('on'); clearTimeout(this.tsong); this.tsong = setTimeout(() => e.classList.remove('on'), 4200); }
   hold(id, ms) { clearTimeout(this['t' + id]); this['t' + id] = setTimeout(() => { $(id).hidden = true; }, ms); }
   fork(q) { if (this.g.run?.demo) return; const e = $('q'); e.className = 'q'; e.textContent = q.q; e.hidden = false; this.hold('q', 9000); }
   answer(q, ok) { if (this.g.run?.demo) return; const e = $('q'); e.className = 'q ' + (ok ? 'ok' : 'no'); e.textContent = ok ? 'Yes!' : 'Nope.'; e.append(el('small', '', q.why)); e.hidden = false; this.hold('q', 2800); }

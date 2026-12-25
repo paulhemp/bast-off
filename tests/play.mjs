@@ -1,6 +1,6 @@
 // End-to-end playtest in headless Chromium. `npm run test:play` (needs Playwright installed).
 import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { serve } from '../tools/serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright'), sv = await serve(0), URL0 = `http://localhost:${sv.address().port}/`;
+const { chromium } = createRequire(import.meta.url)('playwright'), sv = await serve(0), URL0 = `http://localhost:${sv.address().port}/hempgame2`;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }); let fails = 0;
 const S = (st, q) => p0.waitForFunction(q, st, { timeout: 40000 }); let p0;
 async function scene(name, opts, fn) {
@@ -45,7 +45,7 @@ const jobs = [
   ['challenge link and lost graphics context', {}, async (p) => {
     await p.boot('#vs-Rosa-field-48200'); assert.match(await p.textContent('#vs'), /Rosa scored 48,200/); await p.click('#bPlay'); await p.state('run'); assert.equal(await p.g(() => __game.run.rival.name), 'Rosa'); await p.skip(4); await p.g(async () => { const x = __game.engine.r.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); await new Promise(r => setTimeout(r, 300)); x.restoreContext(); }); await p.waitForFunction(() => !__game.engine.lost); const s = await p.g(() => __game.run.s); await p.waitForFunction((s) => __game.run.s > s + 5, s, { timeout: 30000 });
   }],
-  ['every menu opens and closes', {}, async (p) => { await p.boot(); for (const m of ['map', 'board', 'notes', 'set']) { await p.click(`#title [data-go=${m}]`); await p.waitForSelector(`#${m}:not([hidden])`); await p.click(m === 'set' ? '#setBack' : `#${m} [data-go=title]`); await p.waitForSelector('#title:not([hidden])'); } await p.click('#bDaily'); await p.state('run'); assert.equal(await p.g(() => __game.run.daily), true); }],
+  ['every menu opens and closes', {}, async (p) => { await p.boot(); for (const m of ['map', 'board', 'notes', 'set', 'credits']) { await p.click(`#title [data-go=${m}]`); await p.waitForSelector(`#${m}:not([hidden])`); await p.click(m === 'set' ? '#setBack' : `#${m} [data-go=title]`); await p.waitForSelector('#title:not([hidden])'); } await p.click('#bDaily'); await p.state('run'); assert.equal(await p.g(() => __game.run.daily), true); }],
 ];
 const only = process.argv[2]; const list = jobs.filter(j => !only || j[0].includes(only)); const N = 3; await Promise.all(Array.from({ length: N }, async (_, k) => { for (let i = k; i < list.length; i += N) await scene(...list[i]); })); void S;
 await b.close(); sv.close(); console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

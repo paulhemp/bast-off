@@ -84,3 +84,8 @@ body.kb .over{width:78px;height:78px}body.kb #bCentre{display:none}
 .pk b{font-size:clamp(17px,1.45vw,21px)}
 @media(pointer:coarse){.keys{display:none}}
 .share{position:absolute;top:calc(14px + var(--t));right:calc(18px + var(--r));pointer-events:auto;--claude-color:#f7ead0;--claude-background:#170d08cc;--claude-radius:0;--claude-font-family:Barlow,sans-serif}
+
+/* Paul's edition: credits line, credits page, song name */
+.by{font-size:15px;line-height:1.4;margin:10px 0 0;opacity:.92;text-shadow:0 1px 4px #000a}.by a,.cred a{color:#ffd998;text-underline-offset:3px}
+.cred{max-width:640px;font-size:19px;line-height:1.45}.cred h3{margin:22px 0 4px;font-size:22px}.cred p{margin:6px 0}
+.song{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;font-size:16px;padding:6px 14px;border-radius:6px;background:#170d08c9;color:#f7ead0;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap}.song.on{opacity:1}

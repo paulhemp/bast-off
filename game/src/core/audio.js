@@ -1,4 +1,5 @@
-// Everything you hear is synthesised: an adaptive step sequencer plus SFX tuned to the current chord.
+// Music: Paul Benhaim's hemp songs (game/audio), with lights that follow the real bass.
+// If a song can't load, Tim Parry's original adaptive step sequencer takes over. SFX are synthesised.
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const SC = { dor: [0, 2, 3, 5, 7, 9, 10], min: [0, 2, 3, 5, 7, 8, 10], maj: [0, 2, 4, 5, 7, 9, 11], lyd: [0, 2, 4, 6, 7, 9, 11], phr: [0, 1, 3, 5, 7, 8, 10], mix: [0, 2, 4, 5, 7, 9, 10] };
 // prog = scale degree per bar; bass/kick/snare/hat = 16-step strings; arp = degree offsets
@@ -13,8 +14,15 @@ export const TRACKS = {
   ocean: { bpm: 144, root: 45, sc: 'min', prog: [0, 0, 5, 5, 3, 3, 6, 4], kick: 'x...x...x..xx...', snare: '....x.......x.xx', hat: 'x.xxx.xxx.xxx.xx', bass: 'x.xxx.xxx.xxx.xx', arp: [0, 2, 4, 7, 4, 7, 9, 7], arpDiv: 1, wave: 'sawtooth', cut: 2000, lead: [7, -1, -1, 9, 7, -1, 4, -1, 2, -1, 4, -1, 0, -1, -1, -1] },
 };
 
+// which of Paul's songs plays in each world
+export const SONGS = {
+  title: ['100-percent-hemp', '100% Hemp'], loom: ['100-percent-hemp', '100% Hemp'], field: ['fields-of-green', 'Fields of Green'], city: ['fields-of-green', 'Fields of Green'],
+  mill: ['journey', 'Journey'], ret: ['here-and-now', 'Here and Now'], detour: ['here-and-now', 'Here and Now'], ocean: ['oceans-of-blue', 'Oceans of Blue'],
+};
+const AUDIO_DIR = new URL('../../audio/', import.meta.url).href;
+
 export class Audio {
-  constructor() { this.ctx = null; this.vol = { music: .8, sfx: .9 }; this.muted = false; this.intensity = .2; this.track = null; this.step = 0; this.next = 0; this.beat = 0; this.over = 0; this.seedRun = 0; this.seedT = 0; }
+  constructor() { this.ctx = null; this.vol = { music: .8, sfx: .9 }; this.muted = false; this.intensity = .2; this.track = null; this.step = 0; this.next = 0; this.beat = 0; this.over = 0; this.seedRun = 0; this.seedT = 0; this.song = null; this.places = {}; this.synth = false; this.gag = 0; this.onSong = null; }
   /** Call from a user gesture. */
   unlock() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
@@ -34,12 +42,22 @@ export class Audio {
     const w = c.createBufferSource(); w.buffer = nb; w.loop = true; this.windF = c.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.Q.value = .7; this.windG = c.createGain(); this.windG.gain.value = 0; w.connect(this.windF).connect(this.windG).connect(this.sfx); w.start();
     this.eng = c.createOscillator(); this.eng.type = 'sawtooth'; this.eng2 = c.createOscillator(); this.eng2.type = 'square'; this.engF = c.createBiquadFilter(); this.engF.frequency.value = 240; this.engG = c.createGain(); this.engG.gain.value = 0;
     this.eng.connect(this.engF); this.eng2.connect(this.engF); this.engF.connect(this.engG).connect(this.sfx); this.eng.start(); this.eng2.start();
+    // Paul's songs run through the music bus, so volume, mute and the 'hurt' muffle all apply
+    const el = this.el = document.createElement('audio'); el.preload = 'auto'; el.loop = true; el.addEventListener('error', () => { if (el.src) this.synth = true; });
+    this.sg = c.createGain(); this.sg.gain.value = .95; this.an = c.createAnalyser(); this.an.fftSize = 512; this.an.smoothingTimeConstant = .55; this.bins = new Uint8Array(this.an.frequencyBinCount); this.avg = .4;
+    c.createMediaElementSource(el).connect(this.sg); this.sg.connect(this.mus); this.sg.connect(this.an); if (this.name) this.cue(this.name);
     this.timer = setInterval(() => this.tick(), 25); c.resume();
   }
   setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .85, this.ctx.currentTime, .05); }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) (k === 'music' ? this.mus : this.sfx).gain.setTargetAtTime(v, this.ctx.currentTime, .05); }
-  suspend(on) { if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }
-  play(name) { if (this.name === name) return; this.name = name; this.track = TRACKS[name]; this.step = 0; if (this.ctx) this.next = this.ctx.currentTime + .08; this.dly?.delayTime.setValueAtTime(60 / this.track.bpm * .75, this.ctx.currentTime); }
+  suspend(on) { if (!this.ctx) return; if (on) { this.el?.pause(); this.ctx.suspend(); } else { this.ctx.resume(); if (this.el?.src) this.el.play().catch(() => {}); } }
+  /** Switch to a world's song, remembering where each song was up to. */
+  cue(name) {
+    const s = SONGS[name], el = this.el; if (!s || !el) return; if (this.song === s[0]) { el.play().catch(() => {}); return; } if (this.song) this.places[this.song] = el.currentTime;
+    this.song = s[0]; el.src = AUDIO_DIR + s[0] + '.mp3'; const at = this.places[s[0]] || 0; if (at) el.addEventListener('loadedmetadata', () => { el.currentTime = at; }, { once: true });
+    const g = this.sg.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(.001, t); g.exponentialRampToValueAtTime(.95, t + 1.2); el.play().catch(() => {}); this.onSong?.(s[1]);
+  }
+  play(name) { if (this.name === name) return; this.name = name; this.track = TRACKS[name]; this.step = 0; if (this.ctx) this.next = this.ctx.currentTime + .08; this.dly?.delayTime.setValueAtTime(60 / this.track.bpm * .75, this.ctx.currentTime); if (this.ctx) this.cue(name); }
   deg(d, oct = 0) { const t = this.track, s = SC[t.sc], n = s.length; return t.root + s[((d % n) + n) % n] + 12 * (Math.floor(d / n) + oct); }
   get chord() { const t = this.track; return t ? t.prog[Math.floor(this.step / 16) % t.prog.length] : 0; }
   tick() {
@@ -60,6 +78,7 @@ export class Audio {
     s.start(t, Math.random()); s.stop(t + dur + .02); s.onended = () => g.disconnect();
   }
   seq(st, t, d) {
+    if (!this.synth) return; // the songs carry the music; the step counter still tunes the effects
     const T = this.track, i = st % 16, bar = Math.floor(st / 16), ch = T.prog[bar % T.prog.length], I = this.intensity + this.over * .4;
     if (i % 4 === 0) this.beatAt = t;
     if (i === 0) { // pad
@@ -75,9 +94,25 @@ export class Audio {
     if (I > .62 || this.name === 'title') { const n = T.lead[Math.floor(st / 2) % T.lead.length]; if (i % 2 === 0 && n >= 0 && (bar % 4 > 0 || I > .9)) { const f = mtof(this.deg(ch + n, 1)); this.voice('sawtooth', f, t, d * 3.4, .05, { cut: 2400, det: 6, dly: .4, send: .3, a: .012 }); this.voice('square', f, t, d * 3.4, .022, { cut: 1800, det: -8, a: .012 }); } }
   }
   /** 0..1 pulse on the beat, drives lights. */
-  pulse() { if (!this.ctx || !this.track || !this.beatAt) return 0; const x = (this.ctx.currentTime - this.beatAt) / (60 / this.track.bpm); return x < 0 ? 0 : Math.exp(-x * 5); }
+  pulse() { if (!this.ctx || !this.track) return 0;
+    if (!this.synth) { if (!this.an || this.el.paused) return 0; this.an.getByteFrequencyData(this.bins); let b = 0; for (let i = 1; i < 5; i++) b += this.bins[i]; b /= 1020; this.avg += (b - this.avg) * .03; return Math.min(1, Math.max(0, (b - this.avg) * 5)); }
+    if (!this.beatAt) return 0; const x = (this.ctx.currentTime - this.beatAt) / (60 / this.track.bpm); return x < 0 ? 0 : Math.exp(-x * 5); }
   bed(speed, kind, on) { if (!this.ctx) return; const t = this.ctx.currentTime; this.windG.gain.setTargetAtTime(on ? .035 + speed * .0011 : 0, t, .2); this.windF.frequency.setTargetAtTime(260 + speed * 11, t, .15);
     const dr = kind === 'drive'; this.engG.gain.setTargetAtTime(on ? (dr ? .075 : .03) : 0, t, .2); const f = dr ? 34 + speed * .75 : 52 + speed * .35; this.eng.frequency.setTargetAtTime(f, t, .08); this.eng2.frequency.setTargetAtTime(f * (dr ? .5 : 1.503), t, .08); this.engF.frequency.setTargetAtTime(150 + speed * 5, t, .1); }
+  // ---- silly sounds
+  slide(a, b, d, { type = 'sine', vol = .16, at = 0, o = {} } = {}) { this.voice(type, a, this.ctx.currentTime + at, d, vol, { to: this.sfx, f2: b, a: .01, ...o }); }
+  boing(v = .2) { for (let i = 0; i < 6; i++) this.slide(260 + (i % 2 ? 190 : 0) * (1 - i / 7), 150 + (i % 2 ? 60 : 230) * (1 - i / 7), .11, { vol: v * (1 - i / 8), at: i * .08 }); }
+  quack() { for (const at of [0, .15]) { this.slide(520, 330, .13, { type: 'sawtooth', vol: .1, at, o: { cut: 1700, q: 6 } }); this.slide(1050, 690, .11, { type: 'square', vol: .025, at }); } }
+  squeak() { this.slide(850, 1900, .1, { type: 'triangle', vol: .11 }); this.slide(1700, 1000, .09, { type: 'triangle', vol: .08, at: .11 }); }
+  raspberry(n = 14, v = .16) { for (let i = 0; i < n; i++) this.slide(120 - i * 3.5 + Math.random() * 9, 78 - i * 2, .05, { type: 'sawtooth', vol: v, at: i * .042, o: { cut: 900 } }); }
+  honk() { this.slide(349, 330, .15, { type: 'square', vol: .08, o: { cut: 2200 } }); this.slide(233, 214, .26, { type: 'square', vol: .1, at: .17, o: { cut: 2000 } }); }
+  trombone() { [[233, 226], [220, 213], [208, 201], [196, 150]].forEach(([a, b], i) => this.slide(a, b, i === 3 ? .95 : .3, { type: 'sawtooth', vol: .13, at: i * .32, o: { cut: 1300, q: 3 } })); }
+  bell() { for (const at of [0, .16]) { this.slide(2093, 2090, .5, { vol: .09, at }); this.slide(3136, 3130, .35, { vol: .05, at }); } }
+  kazoo() { [392, 523, 659, 784].forEach((f, i) => this.slide(f, f * 1.01, i === 3 ? .45 : .13, { type: 'sawtooth', vol: .075, at: i * .13, o: { cut: 2600, q: 4 } })); }
+  bubble() { this.slide(300 + Math.random() * 200, 950 + Math.random() * 500, .07, { vol: .14 }); }
+  /** Every few pops, something ridiculous. */
+  silly() { const g = [() => this.quack(), () => this.squeak(), () => this.boing(.14), () => this.honk(), () => this.bubble(), () => this.raspberry(6, .1), () => this.slide(1500, 320, .4, { vol: .12 })]; g[this.gag++ % g.length](); }
+
   fx(name, p = 0) {
     if (!this.ctx || this.ctx.state !== 'running' || !this.track) return; const t = this.ctx.currentTime, s = { to: this.sfx }, ch = this.chord, N = (n, o = 1) => mtof(this.deg(ch + n, o));
     switch (name) {
@@ -85,18 +120,19 @@ export class Audio {
       case 'hit': this.voice('triangle', N(4, 2), t, .06, .06, s); break;
       case 'lock': this.voice('square', N([0, 2, 4, 7, 9, 11, 14, 16][p % 8], 1), t, .09, .06, { ...s, cut: 4200, dly: .3 }); break;
       case 'lash': this.nz(t, .28, .16, { ...s, type: 'bandpass', f: 900, f2: 5200, q: 2.5, send: .3 }); for (let i = 0; i < Math.min(p, 8); i++) this.voice('sawtooth', N(i * 2, 1), t + i * .028, .16, .05, { ...s, cut: 3800, dly: .3 }); break;
-      case 'pop': this.voice('sine', 520 + Math.random() * 200, t, .16, .22, { ...s, f2: 90 }); this.nz(t, .24, .2, { ...s, type: 'bandpass', f: 2400, f2: 420, send: .35 }); this.voice('triangle', N([0, 2, 4, 7, 9][p % 5], 2), t, .3, .075, { ...s, dly: .35, send: .3 }); break;
-      case 'boom': this.voice('sine', 120, t, .9, .6, { ...s, f2: 26 }); this.nz(t, 1.1, .4, { ...s, type: 'lowpass', f: 2600, f2: 90, send: .6 }); break;
+      case 'pop': if (p % 4 === 0) this.silly(); else if (p % 2) this.bubble(); this.voice('sine', 520 + Math.random() * 200, t, .16, .22, { ...s, f2: 90 }); this.nz(t, .24, .2, { ...s, type: 'bandpass', f: 2400, f2: 420, send: .35 }); this.voice('triangle', N([0, 2, 4, 7, 9][p % 5], 2), t, .3, .075, { ...s, dly: .35, send: .3 }); break;
+      case 'boom': this.slide(1300, 90, 1.1, { vol: .16 }); setTimeout(() => this.raspberry(20, .2), 700); this.voice('sine', 120, t, .9, .6, { ...s, f2: 26 }); this.nz(t, 1.1, .4, { ...s, type: 'lowpass', f: 2600, f2: 90, send: .6 }); break;
       case 'seed': { if (t - this.seedT > .7) this.seedRun = 0; this.seedT = t; const n = [0, 2, 4, 7, 9, 11, 14][this.seedRun % 7] + 7 * Math.min(1, Math.floor(this.seedRun / 7)); this.seedRun++; this.voice('sine', N(n, 1), t, .22, .085, { ...s, dly: .25 }); this.voice('sine', N(n, 2), t, .12, .03, s); break; }
-      case 'hurt': this.voice('sawtooth', 160, t, .5, .32, { ...s, f2: 38, cut: 900 }); this.nz(t, .3, .3, { ...s, type: 'lowpass', f: 1800, f2: 200 }); this.lp.frequency.cancelScheduledValues(t); this.lp.frequency.setValueAtTime(420, t); this.lp.frequency.exponentialRampToValueAtTime(18000, t + 1.3); break;
-      case 'over': this.nz(t, 1.3, .3, { ...s, type: 'bandpass', f: 300, f2: 7000, q: 1.4, send: .5 }); for (let i = 0; i < 6; i++) this.voice('sawtooth', N(i * 2, 1), t + i * .05, .5, .07, { ...s, cut: 5000, dly: .4 }); this.voice('sine', 60, t, .8, .5, { ...s, f2: 120 }); break;
-      case 'right': [0, 4, 7, 11].forEach((n, i) => this.voice('triangle', N(n, 1), t + i * .055, .5, .11, { ...s, send: .4, dly: .3 })); break;
-      case 'wrong': this.voice('square', 180, t, .16, .1, { ...s, cut: 900 }); this.voice('square', 134, t + .14, .3, .1, { ...s, cut: 800 }); break;
-      case 'find': [0, 2, 4, 7, 9, 14].forEach((n, i) => this.voice('sine', N(n, 2), t + i * .06, .7, .08, { ...s, send: .6, dly: .4 })); break;
+      case 'hurt': this.boing(.26); this.voice('sawtooth', 160, t, .5, .32, { ...s, f2: 38, cut: 900 }); this.nz(t, .3, .3, { ...s, type: 'lowpass', f: 1800, f2: 200 }); this.lp.frequency.cancelScheduledValues(t); this.lp.frequency.setValueAtTime(420, t); this.lp.frequency.exponentialRampToValueAtTime(18000, t + 1.3); break;
+      case 'over': this.slide(260, 1700, 1, { vol: .16 }); this.kazoo(); this.nz(t, 1.3, .3, { ...s, type: 'bandpass', f: 300, f2: 7000, q: 1.4, send: .5 }); for (let i = 0; i < 6; i++) this.voice('sawtooth', N(i * 2, 1), t + i * .05, .5, .07, { ...s, cut: 5000, dly: .4 }); this.voice('sine', 60, t, .8, .5, { ...s, f2: 120 }); break;
+      case 'right': setTimeout(() => this.kazoo(), 180); [0, 4, 7, 11].forEach((n, i) => this.voice('triangle', N(n, 1), t + i * .055, .5, .11, { ...s, send: .4, dly: .3 })); break;
+      case 'wrong': this.trombone(); break;
+      case 'bell': this.bell(); break;
+      case 'find': this.squeak(); [0, 2, 4, 7, 9, 14].forEach((n, i) => this.voice('sine', N(n, 2), t + i * .06, .7, .08, { ...s, send: .6, dly: .4 })); break;
       case 'skim': this.nz(t, .2, .1, { ...s, type: 'bandpass', f: 3600, f2: 900, q: 2 }); break;
-      case 'ui': this.voice('triangle', 660, t, .06, .07, s); break;
+      case 'ui': this.bubble(); break;
       case 'go': this.nz(t, .9, .22, { ...s, type: 'bandpass', f: 400, f2: 5000, q: 1.2, send: .5 }); this.voice('sine', 70, t, .7, .5, { ...s, f2: 34 }); break;
-      case 'thud': this.voice('sine', 90, t, .4, .5, { ...s, f2: 30 }); this.nz(t, .15, .2, { ...s, type: 'lowpass', f: 500 }); break;
+      case 'thud': this.boing(.16); this.voice('sine', 90, t, .4, .5, { ...s, f2: 30 }); this.nz(t, .15, .2, { ...s, type: 'lowpass', f: 500 }); break;
     }
   }
 }

@@ -2,12 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>BAST OFF</title>
+<title>BAST OFF: a hemp arcade ride by Tim Parry</title>
+<base href="/hempgame2/">
 <meta name="claude:search" content="BAST OFF is a first-person 3D arcade game about industrial hemp that runs in the browser. You fly and drive through six worlds, from a dawn field to a decorticator, a giant loom, a hempcrete city and a plastic-choked ocean, shooting plastic waste, threading machinery and collecting field notes. Steer with arrow keys or by dragging on a phone, chase a score and climb the leaderboard. A rail shooter and racing game with sourced facts.">
-<meta name="description" content="Fly, drive and blast through everything hemp becomes. A first-person arcade ride in your browser.">
+<meta name="description" content="Fly, drive and blast through everything hemp becomes. A first-person arcade ride in your browser. By Tim Parry, with edits and music by Paul Benhaim.">
+<meta name="author" content="Tim Parry, with edits by Paul Benhaim">
+<link rel="canonical" href="https://www.thehempconsultant.com/hempgame2">
+<meta property="og:title" content="BAST OFF"><meta property="og:description" content="Fly, drive and blast plastic through everything hemp becomes."><meta property="og:url" content="https://www.thehempconsultant.com/hempgame2"><meta property="og:image" content="https://www.thehempconsultant.com/hempgame2/img/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#160c08">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="vendor/three.core.min.js"><link rel="modulepreload" href="vendor/three.module.min.js">
 </head>
@@ -26,17 +31,18 @@
 </div>
 <div id="card" class="card" hidden><h2></h2><p class="k"></p><p class="b"></p><p id="keys"></p></div>
 
+<div id="song" class="song" aria-live="polite"></div>
 <main id="ui">
   <section id="load" class="scr load"><p>Spinning thread…</p><i><s id="bar"></s></i></section>
 
   <section id="title" class="scr title" hidden>
     <h1 class="vh">BAST OFF</h1>
-    <claude-share class="share"></claude-share>
     <div class="foot">
       <p id="vs" class="vs" hidden></p>
       <p class="tag">Fly, drive and blast through everything hemp becomes.</p>
       <form id="go"><label class="vh" for="name">Your name</label><input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Your name"><button class="btn hot" id="bPlay">Take off</button></form>
-      <nav><button class="lnk" data-go="map">Worlds</button><button class="lnk" id="bDaily">Today’s run</button><button class="lnk" data-go="board">Ranks</button><button class="lnk" data-go="notes">Field notes</button><button class="lnk" data-go="set">Settings</button></nav>
+      <nav><button class="lnk" data-go="map">Worlds</button><button class="lnk" id="bDaily">Today’s run</button><button class="lnk" data-go="board">Ranks</button><button class="lnk" data-go="notes">Field notes</button><button class="lnk" data-go="set">Settings</button><button class="lnk" data-go="credits">Credits</button></nav>
+      <p class="by">Created by Tim Parry, with edits by Paul Benhaim. Music by Paul Benhaim. More on hemp at <a href="https://www.thehempconsultant.com" target="_blank" rel="noopener">thehempconsultant.com</a></p>
     </div>
   </section>
 
@@ -51,6 +57,12 @@
   <section id="board" class="scr sheet" hidden><header><h2>Ranks</h2><button class="btn sm" data-go="title">Back</button></header><div id="tabs" class="tabs" role="tablist"></div><p id="bM" class="msg"></p><ol id="rows" class="rows"></ol></section>
 
   <section id="notes" class="scr sheet" hidden><header><h2>Field notes</h2><button class="btn sm" data-go="title">Back</button></header><p id="nC" class="rank"></p><div id="ngrid" class="ngrid"></div></section>
+
+  <section id="credits" class="scr sheet" hidden><header><h2>Credits</h2><button class="btn sm" data-go="title">Back</button></header><div class="cred">
+    <h3>Game</h3><p>BAST OFF was designed and built by <b>Tim Parry</b>.</p><p>This edition has edits by <b>Paul Benhaim</b>: his music, new sound effects and these pages. Tim’s original is on <a href="https://github.com/TP417/bast-off" target="_blank" rel="noopener">GitHub</a>.</p>
+    <h3>Music</h3><p>100% Hemp, Fields of Green, Journey, Oceans of Blue and Here and Now, all by <b>Paul Benhaim</b>.</p>
+    <h3>More on hemp</h3><p>Paul has worked in hemp for over 30 years. For his books, talks and consulting, visit <a href="https://www.thehempconsultant.com" target="_blank" rel="noopener">thehempconsultant.com</a>.</p><p>Liked this? Try the open world game, <a href="https://www.thehempconsultant.com/hempgame1" target="_blank" rel="noopener">Hemp Quest</a>.</p>
+    <h3>Built with</h3><p>three.js (MIT). Dela Gothic One and Barlow Condensed (SIL Open Font License).</p></div></section>
 
   <section id="set" class="scr sheet" hidden><header><h2>Settings</h2><button class="btn sm" id="setBack">Back</button></header><div class="opts" id="opts"></div><p class="msg">Your progress is kept in this browser. Facts are linked to their sources in Field notes. Not affiliated with any brand or person named in the game.</p></section>
 </main>

@@ -1,8 +1,12 @@
 # BAST OFF
 
+Created by **Tim Parry** ([original repo](https://github.com/TP417/bast-off)), with edits by **Paul Benhaim**. Play this edition at [thehempconsultant.com/hempgame2](https://www.thehempconsultant.com/hempgame2).
+
+This edition adds Paul's hemp songs (`game/audio/`), a set of silly sound effects and a credits page. The songs are by Paul Benhaim, all rights reserved. More on hemp: [thehempconsultant.com](https://www.thehempconsultant.com).
+
 A first-person arcade ride through everything industrial hemp becomes. Fly, drive and blast through six worlds in the browser: a dawn field, a moonlit retting ground, a decorticator, a giant loom, a hempcrete city and a plastic-choked ocean.
 
-No build step, no runtime dependencies to install, no downloaded audio. The whole game is the `game/` folder.
+No build step, no runtime dependencies to install. The whole game is the `game/` folder.
 
 ```sh
 npm start            # http://localhost:8123

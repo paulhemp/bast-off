@@ -1,9 +1,10 @@
 // Zero-dependency static server: `npm start` → http://localhost:8123
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'game');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.txt': 'text/plain', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 export function serve(port = 8123) {
   const s = http.createServer(async (q, r) => {
+    if (q.url === '/' || q.url.startsWith('/?')) { r.writeHead(307, { location: '/hempgame2' + q.url.slice(1) }).end(); return; } q.url = q.url.replace(/^\/hempgame2(?=[/?#]|$)/, '').replace(/^(?!\/)/, '/').replace(/^\/\?/, '/index.html?'); // same address as the live site
     let file; try { file = path.normalize(path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html')))); } catch { r.writeHead(400).end(); return; }
     if (file !== root && !file.startsWith(root + path.sep)) { r.writeHead(403).end(); return; }
     try { const b = await readFile(file); r.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(b); } catch { r.writeHead(404).end('not found'); }
